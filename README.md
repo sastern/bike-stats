@@ -6,7 +6,7 @@ A bare-bones iPhone ride screen for a bike with a Bluetooth power meter (built f
 
 **Rides:** tap **New Ride**, name it, and tap **End Ride** to save it. **History** shows every ride (time, miles, avg/max watts, best 60 s, avg mph, kJ) plus all-time totals. Rides are saved on the iPhone, and a ride in progress survives closing the app.
 
-The app is in [`ios/`](ios). The old web version is in [`web-archive/`](web-archive) (also tagged `web-v1`).
+The app is in [`ios/`](ios). The old web version is in [`web-archive/`](web-archive) (the exact last web version is also kept on the `web-v1` branch).
 
 ## Build and install on your iPhone
 

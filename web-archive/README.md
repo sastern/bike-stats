@@ -1,6 +1,6 @@
 # Bike Stats (web version, archived)
 
-> Archived when the iPhone app replaced it (see the main README). Also tagged `web-v1` in git. It still works: serve this folder over https (or localhost) and open it in Chrome, or in Bluefy on an iPhone.
+> Archived when the iPhone app replaced it (see the main README). The exact last web version is also kept on the `web-v1` branch. It still works: serve this folder over https (or localhost) and open it in Chrome, or in Bluefy on an iPhone.
 
 A bare-bones ride screen for any bike with a Bluetooth power meter (built for the SoulCycle at-home bike's Stages meter).
 
