@@ -10,11 +10,14 @@ struct SensorPicker: View {
     let icon: String
     let iconColor: Color
     let help: String
+    let guideTitle: String
+    let guide: [GuideStep]
 
     @Environment(\.dismiss) private var dismiss
 
     init(link: SensorLink, title: String, searchingText: String, listHeader: String,
-         icon: String, iconColor: Color, help: String) {
+         icon: String, iconColor: Color, help: String,
+         guideTitle: String = "", guide: [GuideStep] = []) {
         self.link = link
         self.title = title
         self.searchingText = searchingText
@@ -22,6 +25,8 @@ struct SensorPicker: View {
         self.icon = icon
         self.iconColor = iconColor
         self.help = help
+        self.guideTitle = guideTitle
+        self.guide = guide
     }
 
     var body: some View {
@@ -68,6 +73,13 @@ struct SensorPicker: View {
                         Text(listHeader)
                     } footer: {
                         Text(help)
+                    }
+                    if !guide.isEmpty {
+                        Section {
+                            WatchGuideSection(steps: guide)
+                        } header: {
+                            Text(guideTitle)
+                        }
                     }
                 }
             }
