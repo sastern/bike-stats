@@ -68,7 +68,7 @@ struct ContentView: View {
                              listHeader: "Heart-rate devices nearby",
                              icon: "heart.circle.fill",
                              iconColor: .red,
-                             help: "Garmin watch: turn on Broadcast Heart Rate on the watch itself (not in the Garmin Connect app). On a Forerunner 165, hold LIGHT to open the controls menu and pick Broadcast Heart Rate, or go to Settings → Sensors & Accessories → Wrist Heart Rate → Broadcast Heart Rate. Other Garmins have the same option under a similar menu. Chest straps and arm bands just need to be worn.")
+                             help: "Garmin Forerunner 165: hold UP, select Health & Wellness → Wrist Heart Rate → Broadcast Heart Rate, then press START. Or set it to broadcast during an activity: press START, pick an activity, press UP, open the activity settings and turn on Broadcast Heart Rate. Other Garmin watches have Broadcast Heart Rate under a similar menu. Chest straps and arm bands just need to be worn.")
             }
         }
         .sheet(isPresented: $showNewRide) {
