@@ -1,53 +1,90 @@
 import SwiftUI
 
-/// Lists nearby power meters. Connects automatically to the one used last time.
-struct MeterPicker: View {
-    @Environment(RideEngine.self) private var engine
+/// Lists nearby sensors of one kind (bike power meter or heart rate).
+/// Connects automatically to the one used last time.
+struct SensorPicker: View {
+    let link: SensorLink
+    let title: String
+    let searchingText: String
+    let listHeader: String
+    let icon: String
+    let iconColor: Color
+    let help: String
+
     @Environment(\.dismiss) private var dismiss
+
+    init(link: SensorLink, title: String, searchingText: String, listHeader: String,
+         icon: String, iconColor: Color, help: String) {
+        self.link = link
+        self.title = title
+        self.searchingText = searchingText
+        self.listHeader = listHeader
+        self.icon = icon
+        self.iconColor = iconColor
+        self.help = help
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                if let problem = engine.bluetooth.problem {
+                if let problem = link.problem {
                     Section { Text(problem).foregroundStyle(.red) }
                 }
-                Section {
-                    if engine.bluetooth.found.isEmpty {
-                        HStack(spacing: 12) {
-                            ProgressView()
-                            Text("Pedal to wake the power meter…").foregroundStyle(.secondary)
+                if link.isBusy, let name = link.deviceName {
+                    // Already connected (or reconnecting): offer to disconnect.
+                    Section {
+                        HStack {
+                            Image(systemName: icon).foregroundStyle(iconColor)
+                            Text(name)
+                            Spacer()
+                            Text(link.isConnected ? "Connected" : "Connecting…").foregroundStyle(.secondary)
+                        }
+                        Button("Disconnect", role: .destructive) {
+                            link.disconnect()
+                            dismiss()
                         }
                     }
-                    ForEach(engine.bluetooth.found) { meter in
-                        Button {
-                            engine.bluetooth.connect(to: meter.id)
-                        } label: {
-                            HStack {
-                                Image(systemName: "bolt.circle.fill").foregroundStyle(.yellow)
-                                Text(meter.name).foregroundStyle(.primary)
-                                Spacer()
-                                SignalBars(rssi: meter.rssi)
+                } else {
+                    Section {
+                        if link.found.isEmpty {
+                            HStack(spacing: 12) {
+                                ProgressView()
+                                Text(searchingText).foregroundStyle(.secondary)
                             }
                         }
+                        ForEach(link.found) { device in
+                            Button {
+                                link.connect(to: device.id)
+                            } label: {
+                                HStack {
+                                    Image(systemName: icon).foregroundStyle(iconColor)
+                                    Text(device.name).foregroundStyle(.primary)
+                                    Spacer()
+                                    SignalBars(rssi: device.rssi)
+                                }
+                            }
+                        }
+                    } header: {
+                        Text(listHeader)
+                    } footer: {
+                        Text(help)
                     }
-                } header: {
-                    Text("Power meters nearby")
-                } footer: {
-                    Text("Close Zwift first: the meter may only allow one connection. If two Stages meters show up, pick the one whose number matches the label inside the left crank arm. The right one only sends half your power.")
                 }
             }
-            .navigationTitle("Connect")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(link.isBusy ? "Done" : "Cancel") { dismiss() }
                 }
             }
         }
-        .onAppear { engine.bluetooth.startScan(autoConnectLast: true) }
-        .onDisappear { engine.bluetooth.stopScan() }
-        .onChange(of: engine.bluetooth.isBusy) { _, busy in
-            if busy { dismiss() }
+        .onAppear {
+            if !link.isBusy { link.startScan(autoConnectLast: true) }
+        }
+        .onDisappear { link.stopScan() }
+        .onChange(of: link.isBusy) { wasBusy, busy in
+            if busy && !wasBusy { dismiss() }
         }
     }
 }

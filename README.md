@@ -2,7 +2,9 @@
 
 A bare-bones iPhone ride screen for a bike with a Bluetooth power meter (built for the SoulCycle at-home bike's Stages meter). It connects directly over Bluetooth, the same way Zwift does. No browser, server or certificates needed.
 
-**Ride screen:** live power, 60-second average power, distance (miles) and speed (mph). Speed and distance are estimated from your watts and the rider weight set in ⚙︎.
+**Ride screen:** live power, 60-second average power, distance (miles), speed (mph) and heart rate. Speed and distance are estimated from your watts and the rider weight set in ⚙︎.
+
+**Heart rate:** tap the heart tile (or ♡ at the top) to connect. Works with any standard Bluetooth heart-rate source: Garmin watches with **Broadcast Heart Rate** turned on (on a Forerunner 165: hold LIGHT → Broadcast Heart Rate), and chest straps or arm bands from Garmin, Polar, Wahoo and others. Rides save average and max heart rate.
 
 **Rides:** tap **New Ride**, name it, and tap **End Ride** to save it. **History** shows every ride (time, miles, avg/max watts, best 60 s, avg mph, kJ) plus all-time totals. Rides are saved on the iPhone, and a ride in progress survives closing the app.
 
@@ -53,7 +55,7 @@ Make a fresh one and copy the code in:
 
 | File | What it does |
 | --- | --- |
-| `BluetoothManager.swift` | Finds the power meter (Cycling Power service 0x1818), connects, reads watts, reconnects when the meter dozes off |
+| `SensorLink.swift` | Finds and connects to the power meter (Cycling Power 0x1818) and heart-rate source (Heart Rate 0x180D), reconnects when they drop out |
 | `RideEngine.swift` | Speed and distance from power, 60 s average, rides, saving to the phone |
 | `ContentView.swift` | The ride screen |
 | `HistoryView.swift` | Past rides and totals |

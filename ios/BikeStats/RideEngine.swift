@@ -11,7 +11,15 @@ struct Ride: Codable, Identifiable, Equatable {
     var energyJ: Double = 0
     var maxW: Double = 0
     var best60W: Double = 0
+    // Heart rate (optional, so rides saved before heart rate was added still load)
+    var hrTotal: Double? = nil      // sum of bpm × seconds
+    var hrTime: Double? = nil       // seconds with a heart-rate reading
+    var maxHR: Double? = nil
 
+    var avgHR: Double? {
+        guard let total = hrTotal, let time = hrTime, time > 0 else { return nil }
+        return total / time
+    }
     var miles: Double { distanceM / Physics.metersPerMile }
     var avgW: Double { elapsed > 0 ? energyJ / elapsed : 0 }
     var avgMph: Double { elapsed > 0 ? miles / (elapsed / 3600) : 0 }
@@ -20,11 +28,13 @@ struct Ride: Codable, Identifiable, Equatable {
 /// Turns power readings into the numbers on screen, and keeps rides.
 @Observable
 final class RideEngine {
-    let bluetooth = BluetoothManager()
+    let bike = SensorLink(kind: .power)
+    let heart = SensorLink(kind: .heartRate)
 
     // Live numbers
     private(set) var power: Double? = nil    // nil = no reading in the last few seconds
     private(set) var avg60: Double? = nil    // nil = not connected yet
+    private(set) var heartRate: Double? = nil // nil = no reading in the last few seconds
     private(set) var distanceM: Double = 0
     private(set) var speedMps: Double = 0
 
@@ -38,6 +48,8 @@ final class RideEngine {
 
     @ObservationIgnored private var lastPower: Double = 0
     @ObservationIgnored private var lastReading: Date = .distantPast
+    @ObservationIgnored private var lastHR: Double = 0
+    @ObservationIgnored private var lastHRReading: Date = .distantPast
     @ObservationIgnored private var samples: [(t: Date, p: Double)] = []
     @ObservationIgnored private var lastTick = Date()
     @ObservationIgnored private var lastAutosave = Date()
@@ -46,6 +58,7 @@ final class RideEngine {
     private let tickInterval: TimeInterval = 0.25
     private let window: TimeInterval = 60        // rolling-average window
     private let staleAfter: TimeInterval = 3     // no reading this long → power counts as 0
+    private let hrStaleAfter: TimeInterval = 5   // no reading this long → heart rate shows --
 
     init() {
         let savedWeight = UserDefaults.standard.double(forKey: "riderLb")
@@ -54,9 +67,13 @@ final class RideEngine {
         ride = Store.loadActiveRide()            // resumes a ride if the app was closed mid-ride
         distanceM = ride?.distanceM ?? 0
 
-        bluetooth.onPower = { [weak self] watts in
+        bike.onValue = { [weak self] watts in
             self?.lastPower = watts
             self?.lastReading = Date()
+        }
+        heart.onValue = { [weak self] bpm in
+            self?.lastHR = bpm
+            self?.lastHRReading = Date()
         }
 
         let t = Timer(timeInterval: tickInterval, repeats: true) { [weak self] _ in self?.tick() }
@@ -117,7 +134,9 @@ final class RideEngine {
         speedMps = Physics.speed(watts: p, riderLb: riderLb)
         distanceM += speedMps * dt
 
-        if bluetooth.isBusy {
+        let hr: Double? = heart.isBusy && now.timeIntervalSince(lastHRReading) < hrStaleAfter ? lastHR : nil
+
+        if bike.isBusy {
             samples.append((t: now, p: p))
             samples.removeAll { now.timeIntervalSince($0.t) > window }
         }
@@ -132,6 +151,11 @@ final class RideEngine {
             if let avg, let first = samples.first, now.timeIntervalSince(first.t) >= window - tickInterval * 2 {
                 r.best60W = max(r.best60W, avg)
             }
+            if let hr {
+                r.hrTotal = (r.hrTotal ?? 0) + hr * dt
+                r.hrTime = (r.hrTime ?? 0) + dt
+                r.maxHR = max(r.maxHR ?? 0, hr)
+            }
             ride = r
             if now.timeIntervalSince(lastAutosave) > 5 {
                 Store.saveActiveRide(r)
@@ -141,6 +165,7 @@ final class RideEngine {
 
         power = live ? p : nil
         avg60 = avg
+        heartRate = hr
     }
 }
 

@@ -101,6 +101,12 @@ struct RideRow: View {
                 RideStat(ride.best60W > 0 ? Fmt.whole(ride.best60W) : "--", "Best 60s")
                 RideStat(String(format: "%.1f", ride.avgMph), "Avg mph")
                 RideStat(Fmt.whole(ride.energyJ / 1000), "kJ")
+                if let avgHR = ride.avgHR {
+                    RideStat(Fmt.whole(avgHR), "Avg HR")
+                }
+                if let maxHR = ride.maxHR, maxHR > 0 {
+                    RideStat(Fmt.whole(maxHR), "Max HR")
+                }
             }
         }
         .padding(.vertical, 6)

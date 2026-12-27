@@ -1,12 +1,18 @@
 import SwiftUI
 import UIKit
 
-/// The ride screen: four big numbers plus ride and connection controls.
+/// Which sensor the Connect sheet is for.
+enum SensorTarget: String, Identifiable {
+    case bike, heart
+    var id: String { rawValue }
+}
+
+/// The ride screen: five big numbers plus ride and connection controls.
 struct ContentView: View {
     @Environment(RideEngine.self) private var engine
     @Environment(\.scenePhase) private var scenePhase
 
-    @State private var showMeters = false
+    @State private var picker: SensorTarget?
     @State private var showNewRide = false
     @State private var showEndRide = false
     @State private var showHistory = false
@@ -16,14 +22,14 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 12) {
             header
-            if let problem = engine.bluetooth.problem {
+            if let problem = engine.bike.problem {
                 Banner(text: problem)
             }
             VStack(spacing: 12) {
                 HStack(spacing: 12) {
                     StatTile(label: "Power",
                              value: engine.power.map(Fmt.whole) ?? "--",
-                             unit: "watts", accent: true)
+                             unit: "watts", color: .yellow)
                     StatTile(label: "Avg Power · 60s",
                              value: engine.avg60.map(Fmt.whole) ?? "--",
                              unit: "watts")
@@ -36,12 +42,34 @@ struct ContentView: View {
                              value: String(format: "%.1f", engine.speedMps * Physics.mpsToMph),
                              unit: "mph")
                 }
+                StatTile(label: "Heart Rate",
+                         value: engine.heartRate.map(Fmt.whole) ?? "--",
+                         unit: heartUnit, color: .red)
+                    .contentShape(Rectangle())
+                    .onTapGesture { picker = .heart }
             }
         }
         .padding(12)
         .background(Color.black.ignoresSafeArea())
-        .sheet(isPresented: $showMeters) {
-            MeterPicker().environment(engine)
+        .sheet(item: $picker) { target in
+            switch target {
+            case .bike:
+                SensorPicker(link: engine.bike,
+                             title: "Connect Bike",
+                             searchingText: "Pedal to wake the power meter…",
+                             listHeader: "Power meters nearby",
+                             icon: "bolt.circle.fill",
+                             iconColor: .yellow,
+                             help: "If two Stages meters show up, pick the one whose number matches the label inside the left crank arm. The right one only sends half your power.")
+            case .heart:
+                SensorPicker(link: engine.heart,
+                             title: "Connect Heart Rate",
+                             searchingText: "Looking for your watch or heart-rate strap…",
+                             listHeader: "Heart-rate devices nearby",
+                             icon: "heart.circle.fill",
+                             iconColor: .red,
+                             help: "Garmin watch: turn on Broadcast Heart Rate on the watch itself (not in the Garmin Connect app). On a Forerunner 165, hold LIGHT to open the controls menu and pick Broadcast Heart Rate, or go to Settings → Sensors & Accessories → Wrist Heart Rate → Broadcast Heart Rate. Other Garmins have the same option under a similar menu. Chest straps and arm bands just need to be worn.")
+            }
         }
         .sheet(isPresented: $showNewRide) {
             NewRideSheet().environment(engine)
@@ -76,7 +104,18 @@ struct ContentView: View {
         }
     }
 
-    private var keepAwake: Bool { engine.bluetooth.isBusy || engine.ride != nil }
+    private var keepAwake: Bool {
+        engine.bike.isBusy || engine.heart.isBusy || engine.ride != nil
+    }
+
+    private var heartUnit: String {
+        switch engine.heart.state {
+        case .connected: return "bpm"
+        case .connecting: return "connecting…"
+        case .reconnecting: return "lost watch, reconnecting…"
+        default: return "tap to connect watch"
+        }
+    }
 
     // MARK: Header
 
@@ -84,7 +123,7 @@ struct ContentView: View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
                 Circle()
-                    .fill(engine.bluetooth.isConnected ? Color.green : Color.red)
+                    .fill(engine.bike.isConnected ? Color.green : Color.red)
                     .frame(width: 12, height: 12)
                 VStack(alignment: .leading, spacing: 2) {
                     if let r = engine.ride {
@@ -100,10 +139,17 @@ struct ContentView: View {
                 }
                 Spacer(minLength: 0)
                 Button {
+                    picker = .heart
+                } label: {
+                    Image(systemName: engine.heart.isConnected ? "heart.fill" : "heart")
+                        .foregroundStyle(engine.heart.isBusy ? Color.red : Color.primary)
+                        .accessibilityLabel("Heart rate")
+                }
+                Button {
                     highlightedRide = nil
                     showHistory = true
                 } label: {
-                    Label("History", systemImage: "list.bullet")
+                    Image(systemName: "list.bullet").accessibilityLabel("History")
                 }
                 Button {
                     showSettings = true
@@ -120,12 +166,12 @@ struct ContentView: View {
                 .tint(engine.ride == nil ? Color.white : Color.red)
 
                 Button {
-                    if engine.bluetooth.isBusy { engine.bluetooth.disconnect() } else { showMeters = true }
+                    if engine.bike.isBusy { engine.bike.disconnect() } else { picker = .bike }
                 } label: {
-                    Text(engine.bluetooth.isBusy ? "Disconnect" : "Connect")
+                    Text(engine.bike.isBusy ? "Disconnect Bike" : "Connect Bike")
                         .frame(maxWidth: .infinity)
                 }
-                .tint(engine.bluetooth.isBusy ? Color.white : Color.yellow)
+                .tint(engine.bike.isBusy ? Color.white : Color.yellow)
             }
             .controlSize(.large)
             .fontWeight(.semibold)
@@ -134,12 +180,12 @@ struct ContentView: View {
     }
 
     private var statusText: String {
-        switch engine.bluetooth.state {
+        switch engine.bike.state {
         case .off: return "Bluetooth unavailable"
-        case .idle: return "Not connected"
+        case .idle: return "Bike not connected"
         case .scanning: return "Looking for power meters…"
         case .connecting(let name): return "Connecting to \(name)…"
-        case .connected(let name): return "Connected · \(name)"
+        case .connected(let name): return "Bike: \(name)"
         case .reconnecting(let name): return "Lost \(name). Pedal to wake it…"
         }
     }
@@ -151,7 +197,7 @@ struct StatTile: View {
     let label: String
     let value: String
     let unit: String
-    var accent = false
+    var color: Color = .white
 
     var body: some View {
         VStack(spacing: 4) {
@@ -166,10 +212,12 @@ struct StatTile: View {
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.1)
-                .foregroundStyle(accent ? Color.yellow : Color.white)
+                .foregroundStyle(color)
             Text(unit)
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
